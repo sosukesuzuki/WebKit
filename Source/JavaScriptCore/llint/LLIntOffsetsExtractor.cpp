@@ -96,6 +96,12 @@ class LLIntOffsetsExtractor {
     using ArgumentValueProfileFixedVector = WTF::FixedVector<ArgumentValueProfile>;
     using BinaryArithProfileFixedVector = FixedVector<BinaryArithProfile>;
     using UnaryArithProfileFixedVector = FixedVector<UnaryArithProfile>;
+    using BitVectorFixedVector = FixedVector<BitVector>;
+#if CPU(ADDRESS64)
+    // loadInlineLiveGeneratorLocals relies on these.
+    static_assert(sizeof(BitVector) == 8);
+    static_assert(BitVector::maxInlineBits() == 63);
+#endif
     using UnlinkedSimpleJumpTableFixedVector = FixedVector<UnlinkedSimpleJumpTable>;
     using UnlinkedStringJumpTableFixedVector = FixedVector<UnlinkedStringJumpTable>;
     using Int32FixedVector = FixedVector<int32_t>;
