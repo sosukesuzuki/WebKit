@@ -328,10 +328,8 @@ void ClonedArguments::copyToArguments(JSGlobalObject* globalObject, JSValue* fir
         unsigned i;
         for (i = offset; i < limit; ++i) {
             JSValue value = data[i].get();
-            if (!value) [[unlikely]] {
-                value = get(globalObject, i);
-                RETURN_IF_EXCEPTION(scope, void());
-            }
+            if (!value) [[unlikely]]
+                break;
             firstElementDest[i - offset] = value;
         }
         for (; i < length + offset; ++i) {
