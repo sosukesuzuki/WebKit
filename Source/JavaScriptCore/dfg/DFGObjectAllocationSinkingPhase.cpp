@@ -1768,10 +1768,8 @@ escapeChildren:
         // When the rhs of the `=` is to be materialized at this `where` point in the program
         // and IdentifierOf(Materialization) is the original sunken allocation of the materialization.
         //
-        // The reason we need to collect all the `identifiers` here is that
-        // we may materialize multiple versions of the allocation along control
-        // flow edges. We will PutHint these values along those edges. However,
-        // we also need to PutHint them when we join and have a Phi of the allocations.
+        // We may materialize multiple versions of the allocation along control
+        // flow edges. We will PutHint these values along those edges.
         Vector<std::pair<PromotedHeapLocation, Node*>> hints;
         for (const auto& entry : m_heap.allocations()) {
             if (escapees.contains(entry.key))
@@ -2153,10 +2151,16 @@ escapeChildren:
         };
 
 
-        Vector<HashSet<PromotedHeapLocation>> hintsForPhi(m_sinkCandidates.size());
-
         for (BasicBlock* block : m_graph.blocksInNaturalOrder()) {
             m_heap = m_heapAtHead[block];
+
+            // These locations get no Phi here, and SSACalculator would not look past this block without a Def.
+            if (block->predecessors.size() > 1) {
+                forEachPointerToSinkCandidate([&](PromotedHeapLocation location, Node* identifier) {
+                    if (SSACalculator::Variable* variable = m_locationToVariable.get(location))
+                        m_pointerSSA.newDef(variable, block, identifier);
+                });
+            }
 
             for (unsigned nodeIndex = 0; nodeIndex < block->size(); ++nodeIndex) {
                 Node* node = block->at(nodeIndex);
@@ -2176,13 +2180,12 @@ escapeChildren:
                     m_allocationSSA.newDef(m_nodeToVariable.get(escapee), block, materialization);
                 }
 
-                for (std::pair<PromotedHeapLocation, Node*> pair : m_materializationSiteToHints.get(node)) {
-                    PromotedHeapLocation location = pair.first;
-                    Node* identifier = pair.second;
-                    // We're materializing `identifier` at this point, and the unmaterialized
-                    // version is inside `location`. We track which SSA variable this belongs
-                    // to in case we also need a PutHint for the Phi.
-                    if (validationEnabled()) [[unlikely]] {
+                if (validationEnabled()) [[unlikely]] {
+                    for (std::pair<PromotedHeapLocation, Node*> pair : m_materializationSiteToHints.get(node)) {
+                        // We're materializing `identifier` at this point, and the unmaterialized
+                        // version is inside `location`.
+                        PromotedHeapLocation location = pair.first;
+                        Node* identifier = pair.second;
                         RELEASE_ASSERT(m_sinkCandidates.contains(location.base()));
                         RELEASE_ASSERT(m_sinkCandidates.contains(identifier));
 
@@ -2196,9 +2199,6 @@ escapeChildren:
                         }
                         RELEASE_ASSERT(found);
                     }
-
-                    SSACalculator::Variable* variable = m_nodeToVariable.get(identifier);
-                    hintsForPhi[variable->index()].addVoid(location);
                 }
 
                 if (m_sinkCandidates.contains(node))
@@ -2326,13 +2326,12 @@ escapeChildren:
                     0, block->at(0)->origin, canExit,
                     availabilityCalculator.m_availability, identifier, phiDef->value());
 
-                for (PromotedHeapLocation location : hintsForPhi[variable->index()]) {
-                    if (m_heap.isUnescapedAllocation(location.base())) {
-                        m_insertionSet.insert(0,
-                            location.createHint(m_graph, block->at(0)->origin.withInvalidExit(), phiDef->value()));
-                        m_localMapping.set(location, phiDef->value());
-                    }
-                }
+                forEachPointerToSinkCandidate([&](PromotedHeapLocation location, Node* pointee) {
+                    if (pointee != identifier || !m_sinkCandidates.contains(location.base()))
+                        return;
+                    m_insertionSet.insert(0,
+                        location.createHint(m_graph, block->at(0)->origin.withInvalidExit(), phiDef->value()));
+                });
             }
 
             dataLogLnIf(Options::verboseObjectAllocationSinking(),
@@ -2527,6 +2526,19 @@ escapeChildren:
 
         // Materializations can insert constants (e.g. for PutByVal)
         m_rootInsertionSet.execute(m_graph.block(0));
+    }
+
+    template<typename Functor>
+    void forEachPointerToSinkCandidate(const Functor& functor)
+    {
+        for (const auto& entry : m_heap.allocations()) {
+            if (entry.value.isEscapedAllocation())
+                continue;
+            for (const auto& field : entry.value.fields()) {
+                if (m_sinkCandidates.contains(field.value))
+                    functor(PromotedHeapLocation(entry.key, field.key), field.value);
+            }
+        }
     }
 
     NEVER_INLINE Node* resolve(BasicBlock* block, PromotedHeapLocation location)
