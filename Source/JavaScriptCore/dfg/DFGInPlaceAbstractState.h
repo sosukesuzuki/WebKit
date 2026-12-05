@@ -384,8 +384,6 @@ private:
     void activateVariable(size_t variableIndex);
     void activateAllVariables();
     
-    static bool mergeVariableBetweenBlocks(AbstractValue& destination, AbstractValue& source, Node* destinationNode, Node* sourceNode);
-    
     Graph& m_graph;
 
     FlowMap<AbstractValue>& m_abstractValues;

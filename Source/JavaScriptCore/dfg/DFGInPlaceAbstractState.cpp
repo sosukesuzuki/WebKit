@@ -357,8 +357,15 @@ bool InPlaceAbstractState::merge(BasicBlock* from, BasicBlock* to, NodeFlowProje
     switch (m_graph.m_form) {
     case ThreadedCPS: {
         for (size_t index = 0; index < from->variablesAtTail.size(); ++index) {
-            AbstractValue& destination = to->valuesAtHead.at(index);
-            changed |= mergeVariableBetweenBlocks(destination, from->valuesAtTail.at(index), to->variablesAtHead.at(index), from->variablesAtTail.at(index));
+            // Most variables are dead at the head of most blocks.
+            if (!to->variablesAtHead.at(index))
+                continue;
+
+            ASSERT(from->variablesAtTail.at(index));
+
+            // FIXME: We could do some sparse conditional propagation here!
+
+            changed |= to->valuesAtHead.at(index).merge(from->valuesAtTail.at(index));
         }
         break;
     }
@@ -473,18 +480,6 @@ inline bool InPlaceAbstractState::mergeToSuccessors(BasicBlock* basicBlock)
         RELEASE_ASSERT_NOT_REACHED();
         return false;
     }
-}
-
-inline bool InPlaceAbstractState::mergeVariableBetweenBlocks(AbstractValue& destination, AbstractValue& source, Node* destinationNode, Node* sourceNode)
-{
-    if (!destinationNode)
-        return false;
-    
-    ASSERT_UNUSED(sourceNode, sourceNode);
-    
-    // FIXME: We could do some sparse conditional propagation here!
-    
-    return destination.merge(source);
 }
 
 } // namespace JSC::DFG
