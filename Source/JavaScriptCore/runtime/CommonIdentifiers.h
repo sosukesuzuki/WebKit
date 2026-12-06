@@ -71,6 +71,8 @@
     macro(__lookupSetter__) \
     macro(add) \
     macro(additionalJettisonReason) \
+    macro(allKeyed) \
+    macro(allSettledKeyed) \
     macro(alphabet) \
     macro(anonymous) \
     macro(arguments) \
