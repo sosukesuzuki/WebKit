@@ -3574,16 +3574,48 @@ RefPtr<RegisterID> LogicalOpNode::emitBytecode(BytecodeGenerator& generator, Reg
 
     RefPtr<RegisterID> temp = generator.tempDestination(dst);
     Ref<Label> target = generator.newLabel();
-    
-    generator.emitNode(temp.get(), m_expr1);
-    if (m_operator == LogicalOperator::And)
-        generator.emitJumpIfFalse(temp.get(), target.get());
-    else
-        generator.emitJumpIfTrue(temp.get(), target.get());
+    Ref<Label> afterExpr1 = generator.newLabel();
+
+    emitLeftOperand(generator, temp.get(), m_expr1, m_operator, target.get(), afterExpr1.get());
+    if (afterExpr1->isBound())
+        generator.emitLabel(afterExpr1.get());
     generator.emitNodeInTailPosition(temp.get(), m_expr2);
     generator.emitLabel(target.get());
 
     return generator.move(dst, temp.get());
+}
+
+// Emits the left operand of a logical operator whose value is used. If the operand decides the result, this jumps to
+// shortCircuitTarget with the operand's value in dst. Otherwise this falls through or jumps to continueTarget, and dst
+// is clobbered. So when `a` is falsy in `(a && b) || c`, we go to `c` directly: the value of `a` is not tested again,
+// and it does not flow into the result, which would pollute its type.
+void LogicalOpNode::emitLeftOperand(BytecodeGenerator& generator, RegisterID* dst, ExpressionNode* operand, LogicalOperator logicalOperator, Label& shortCircuitTarget, Label& continueTarget)
+{
+    if (!operand->isLogicalOpNode() || !generator.vm().isSafeToRecurse()) {
+        generator.emitNode(dst, operand);
+        if (logicalOperator == LogicalOperator::And)
+            generator.emitJumpIfFalse(dst, shortCircuitTarget);
+        else
+            generator.emitJumpIfTrue(dst, shortCircuitTarget);
+        return;
+    }
+
+    if (operand->needsDebugHook()) [[unlikely]]
+        generator.emitDebugHook(operand);
+
+    auto* logicalOp = static_cast<LogicalOpNode*>(operand);
+    Ref<Label> afterExpr1 = generator.newLabel();
+    if (logicalOp->m_operator == logicalOperator)
+        emitLeftOperand(generator, dst, logicalOp->m_expr1, logicalOperator, shortCircuitTarget, afterExpr1.get());
+    else if (logicalOp->m_operator == LogicalOperator::And)
+        generator.emitNodeInConditionContext(logicalOp->m_expr1, afterExpr1.get(), continueTarget, FallThroughMeansTrue);
+    else
+        generator.emitNodeInConditionContext(logicalOp->m_expr1, continueTarget, afterExpr1.get(), FallThroughMeansFalse);
+    // Emitting a label gives up on reusing what straight-line code has loaded, so do it only if something jumps here.
+    if (afterExpr1->isBound())
+        generator.emitLabel(afterExpr1.get());
+
+    emitLeftOperand(generator, dst, logicalOp->m_expr2, logicalOperator, shortCircuitTarget, continueTarget);
 }
 
 void LogicalOpNode::emitBytecodeInConditionContext(BytecodeGenerator& generator, Label& trueTarget, Label& falseTarget, FallThroughMode fallThroughMode)

@@ -200,6 +200,7 @@ namespace JSC {
         virtual bool isArrowFuncExprNode() const { return false; }
         virtual bool isClassExprNode() const { return false; }
         virtual bool isCommaNode() const { return false; }
+        virtual bool isLogicalOpNode() const { return false; }
         virtual bool isSimpleArray() const { return false; }
         virtual bool isAdd() const { return false; }
         virtual bool isSubtract() const { return false; }
@@ -1461,8 +1462,12 @@ namespace JSC {
         LogicalOpNode(const JSTokenLocation&, ExpressionNode* expr1, ExpressionNode* expr2, LogicalOperator);
 
     private:
+        bool isLogicalOpNode() const final { return true; }
+
         RefPtr<RegisterID> emitBytecode(BytecodeGenerator&, RegisterID* = nullptr) final;
         void emitBytecodeInConditionContext(BytecodeGenerator&, Label& trueTarget, Label& falseTarget, FallThroughMode) final;
+
+        static void emitLeftOperand(BytecodeGenerator&, RegisterID* dst, ExpressionNode*, LogicalOperator, Label& shortCircuitTarget, Label& continueTarget);
 
         LogicalOperator m_operator;
         ExpressionNode* m_expr1;
