@@ -34,9 +34,9 @@
 
 namespace JSC {
 
-void InstanceOfStatus::appendVariant(const InstanceOfVariant& variant)
+bool InstanceOfStatus::appendVariant(const InstanceOfVariant& variant)
 {
-    appendICStatusVariant(m_variants, variant);
+    return appendICStatusVariant(m_variants, variant);
 }
 
 void InstanceOfStatus::shrinkToFit()
@@ -94,11 +94,14 @@ InstanceOfStatus InstanceOfStatus::computeForPropertyInlineCache(const Concurren
         if (!access.conditionSet().structuresEnsureValidity())
             return TakesSlowPath;
         
-        result.appendVariant(InstanceOfVariant(
+        // This fails when the same structure was tested against different prototypes. We must not ignore it,
+        // since commonPrototype() would then claim that there is only one prototype.
+        if (!result.appendVariant(InstanceOfVariant(
             access.structure(),
             access.conditionSet(),
             access.as<InstanceOfAccessCase>().prototype(),
-            access.type() == AccessCase::InstanceOfHit));
+            access.type() == AccessCase::InstanceOfHit)))
+            return TakesSlowPath;
     }
     
     result.shrinkToFit();
