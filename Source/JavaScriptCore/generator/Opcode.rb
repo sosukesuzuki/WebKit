@@ -22,6 +22,7 @@
 # THE POSSIBILITY OF SUCH DAMAGE.
 
 require_relative 'Argument'
+require_relative 'Assertion'
 require_relative 'Fits'
 require_relative 'Metadata'
 
@@ -54,6 +55,9 @@ class Opcode
         @args = args.map.with_index { |(arg_name, type), index| Argument.new arg_name, type, index } unless args.nil?
         @tmps = tmps
         @checkpoints = checkpoints.map { |(checkpoint, _)| checkpoint } unless checkpoints.nil?
+
+        # Setters and wide instructions locate operands by index, so only the metadata ID may follow the 16-bit narrow jump target.
+        assert("jump target must be the last argument of `#{name}`") { (@args || [])[0...-1].none?(&:jump_target?) }
     end
 
     def create_id!
@@ -282,7 +286,7 @@ EOF
 
     def constructors
         fields = (@args || []) + (@metadata.empty? ? [] : [@metadata])
-        init = ->(size) { fields.empty?  ? "" : ": #{fields.map.with_index { |arg, i| arg.load_from_stream(i, size) }.join "\n        , " }" }
+        init = ->(size) { fields.empty?  ? "" : ": #{fields.map.with_index { |arg, i| arg.load_from_stream(size == Size::Narrow ? narrow_offset(i) : i, size) }.join "\n        , " }" }
 
         <<-EOF
     #{capitalized_name}(const uint8_t* stream)
@@ -349,7 +353,10 @@ EOF
         out += @args.map(&:field_name) unless @args.nil?
         out << Metadata.field_name unless @metadata.empty?
         out.map.with_index do |name, index|
-            "const unsigned #{capitalized_name}_#{name}_index = #{index};"
+            [
+                "const unsigned #{capitalized_name}_#{name}_index = #{index};",
+                "const unsigned #{capitalized_name}_#{name}_narrowOffset = #{narrow_offset(index)};",
+            ]
         end
     end
 
@@ -367,6 +374,16 @@ EOF
 
     def length
         (@args.nil? ? 0 : @args.length) + (@metadata.empty? ? 0 : 1)
+    end
+
+    # Offset in bytes of the index-th operand from the first operand in a narrow instruction.
+    def narrow_offset(index)
+        index + (@args || []).take(index).sum { |arg| arg.narrow_size - 1 }
+    end
+
+    # Size in bytes of a narrow instruction, including its opcode ID.
+    def narrow_size
+        1 + narrow_offset(length)
     end
 
     def self.dump_bytecode(name, opcode_traits, opcodes)

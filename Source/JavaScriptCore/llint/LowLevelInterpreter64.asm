@@ -32,11 +32,11 @@ macro loadPC()
 end
 
 macro getuOperandNarrow(opcodeStruct, fieldName, dst)
-    loadb constexpr %opcodeStruct%_%fieldName%_index + OpcodeIDNarrowSize[PB, PC, 1], dst
+    loadb constexpr %opcodeStruct%_%fieldName%_narrowOffset + OpcodeIDNarrowSize[PB, PC, 1], dst
 end
 
 macro getOperandNarrow(opcodeStruct, fieldName, dst)
-    loadbsq constexpr %opcodeStruct%_%fieldName%_index + OpcodeIDNarrowSize[PB, PC, 1], dst
+    loadbsq constexpr %opcodeStruct%_%fieldName%_narrowOffset + OpcodeIDNarrowSize[PB, PC, 1], dst
 end
 
 macro getuOperandWide16JS(opcodeStruct, fieldName, dst)
@@ -53,6 +53,19 @@ end
 
 macro getOperandWide32JS(opcodeStruct, fieldName, dst)
     loadis constexpr %opcodeStruct%_%fieldName%_index * 4 + OpcodeIDWide32SizeJS[PB, PC, 1], dst
+end
+
+# Jump targets are 16-bit in narrow instructions, so they must not be read with getOperandNarrow.
+macro getTargetLabelNarrow(opcodeStruct, dst)
+    loadhsq constexpr %opcodeStruct%_m_targetLabel_narrowOffset + OpcodeIDNarrowSize[PB, PC, 1], dst
+end
+
+macro getTargetLabelWide16JS(opcodeStruct, dst)
+    getOperandWide16JS(opcodeStruct, m_targetLabel, dst)
+end
+
+macro getTargetLabelWide32JS(opcodeStruct, dst)
+    getOperandWide32JS(opcodeStruct, m_targetLabel, dst)
 end
 
 macro makeReturn(get, dispatch, fn)
@@ -1130,10 +1143,10 @@ macro strictEqualityJumpOp(opcodeName, opcodeStruct, jumpIfEqual, jumpIfNotEqual
         bbbeq JSCell::m_type[t1], constexpr LastValueCompareCellType, .slow
 
     .notEqual:
-        jumpIfNotEqual(jump, m_targetLabel, dispatch)
+        jumpIfNotEqual(jump, dispatch)
 
     .equal:
-        jumpIfEqual(jump, m_targetLabel, dispatch)
+        jumpIfEqual(jump, dispatch)
 
     .slow:
         callSlowPath(_llint_slow_path_%opcodeName%)
@@ -1143,12 +1156,12 @@ end
 
 
 strictEqualityJumpOp(jstricteq, OpJstricteq,
-    macro (jump, targetLabel, dispatch) jump(targetLabel) end,
-    macro (jump, targetLabel, dispatch) dispatch() end)
+    macro (jump, dispatch) jump() end,
+    macro (jump, dispatch) dispatch() end)
 
 strictEqualityJumpOp(jnstricteq, OpJnstricteq,
-    macro (jump, targetLabel, dispatch) dispatch() end,
-    macro (jump, targetLabel, dispatch) jump(targetLabel) end)
+    macro (jump, dispatch) dispatch() end,
+    macro (jump, dispatch) jump() end)
 
 macro preOp(opcodeName, opcodeStruct, integerOperation)
     llintOpWithMetadata(op_%opcodeName%, opcodeStruct, macro (size, get, dispatch, metadata, return)
@@ -2245,7 +2258,7 @@ macro llintJumpTrueOrFalseOp(opcodeName, opcodeStruct, miscConditionOp, truthyCe
         truthyCellConditionOp(dispatch)
 
     .target:
-        jump(m_targetLabel)
+        jump()
 
     .slow:
         callSlowPath(_llint_slow_path_%opcodeName%)
@@ -2264,7 +2277,7 @@ macro equalNullJumpOp(opcodeName, opcodeStruct, cellHandler, immediateHandler)
         dispatch()
 
     .target:
-        jump(m_targetLabel)
+        jump()
 
     .immediate:
         andq ~TagUndefined, t0
@@ -2302,7 +2315,7 @@ macro undefinedOrNullJumpOp(opcodeName, opcodeStruct, fn)
         dispatch()
 
     .target:
-        jump(m_targetLabel)
+        jump()
     end)
 end
 
@@ -2320,8 +2333,7 @@ llintOpWithReturn(op_jeq_ptr, OpJeqPtr, macro (size, get, dispatch, return)
     dispatch()
 
 .opJeqPtrTarget:
-    get(m_targetLabel, t0)
-    jumpImpl(dispatchIndirect, t0)
+    jumpToTargetLabel(size, OpJeqPtr)
 end)
 
 
@@ -2335,8 +2347,7 @@ llintOpWithMetadata(op_jneq_ptr, OpJneqPtr, macro (size, get, dispatch, metadata
 .opJneqPtrTarget:
     metadata(t5, t0)
     storeb 1, OpJneqPtr::Metadata::m_hasJumped[t5]
-    get(m_targetLabel, t0)
-    jumpImpl(dispatchIndirect, t0)
+    jumpToTargetLabel(size, OpJneqPtr)
 end)
 
 
@@ -2375,7 +2386,7 @@ macro compareJumpOp(opcodeName, opcodeStruct, integerCompare, doubleCompare)
         dispatch()
 
     .jumpTarget:
-        jump(m_targetLabel)
+        jump()
 
     .slow:
         callSlowPath(_llint_slow_path_%opcodeName%)
@@ -2397,7 +2408,7 @@ macro equalityJumpOp(opcodeName, opcodeStruct, integerComparison)
         dispatch()
 
     .jumpTarget:
-        jump(m_targetLabel)
+        jump()
 
     .notBothInt32:
         andq ~1, t0, t2
@@ -2422,7 +2433,7 @@ macro compareUnsignedJumpOp(opcodeName, opcodeStruct, integerCompareMacro)
         dispatch()
 
     .jumpTarget:
-        jump(m_targetLabel)
+        jump()
     end)
 end
 
@@ -3658,8 +3669,7 @@ llintOpWithMetadata(op_iterator_close_check, OpIteratorCloseCheck, macro (size, 
     dispatch()
 
 .iteratorCloseCheckNothingToClose:
-    get(m_targetLabel, t0)
-    jumpImpl(dispatchIndirect, t0)
+    jumpToTargetLabel(size, OpIteratorCloseCheck)
 end)
 
 llintOpWithMetadata(op_async_iterator_next, OpAsyncIteratorNext, macro (size, get, dispatch, metadata, return)

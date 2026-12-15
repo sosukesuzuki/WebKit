@@ -26,6 +26,10 @@ module Fits
         "Fits<#{type.to_s}, #{size}>::convert(#{name})"
     end
 
+    def self.target_type(size, type)
+        "Fits<#{type.to_s}, #{size}>::TargetType"
+    end
+
     def self.check(size, name, type)
         "Fits<#{type.to_s}, #{size}>::check(#{name})"
     end

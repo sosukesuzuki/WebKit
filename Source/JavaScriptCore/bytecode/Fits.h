@@ -352,8 +352,14 @@ struct Fits<OperandTypes, size> {
     }
 };
 
+// Jump offsets are 16-bit even in narrow instructions: the width of a forward jump is decided before its distance is known.
+constexpr OpcodeSize jumpOffsetSize(OpcodeSize size)
+{
+    return size == OpcodeSize::Narrow ? OpcodeSize::Wide16 : size;
+}
+
 template<OpcodeSize size>
-struct Fits<BoundLabel, size> : public Fits<int, size> {
+struct Fits<BoundLabel, size> : public Fits<int, jumpOffsetSize(size)> {
     // This is a bit hacky: we need to delay computing jump targets, since we
     // might have to emit `nop`s to align the instructions stream. Additionally,
     // we have to compute the target before we start writing to the instruction
@@ -361,7 +367,7 @@ struct Fits<BoundLabel, size> : public Fits<int, size> {
     // achieve this by computing the target when we `check` and saving it, then
     // later we use the saved target when we call convert.
 
-    using Base = Fits<int, size>;
+    using Base = Fits<int, jumpOffsetSize(size)>;
     static bool check(BoundLabel& label)
     {
         return Base::check(label.saveTarget());

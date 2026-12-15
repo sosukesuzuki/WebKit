@@ -423,7 +423,7 @@ end
 
 macro genericDispatchOpJS(dispatch, size, opcodeName)
     macro dispatchNarrow()
-        dispatch((constexpr %opcodeName%_length) * 1 + OpcodeIDNarrowSize)
+        dispatch(constexpr (bytecodeNarrowSizeTable[%opcodeName%]))
     end
 
     macro dispatchWide16()
@@ -507,9 +507,12 @@ macro metadata(size, opcode, dst, scratch)
     andp mask, dst
 end
 
-macro jumpImpl(dispatchIndirect, targetOffsetReg)
-    btiz targetOffsetReg, .outOfLineJumpTarget
-    dispatchIndirect(targetOffsetReg)
+macro jumpToTargetLabel(size, opcodeStruct)
+    size(getTargetLabelNarrow, getTargetLabelWide16JS, getTargetLabelWide32JS, macro (getTargetLabel)
+        getTargetLabel(opcodeStruct, t0)
+    end)
+    btiz t0, .outOfLineJumpTarget
+    dispatchIndirect(t0)
 .outOfLineJumpTarget:
     callSlowPath(_llint_slow_path_out_of_line_jump_target)
     nextInstruction()
@@ -580,9 +583,8 @@ end
 
 macro llintOpWithJump(opcodeName, opcodeStruct, impl)
     llintOpWithMetadata(opcodeName, opcodeStruct, macro(size, get, dispatch, metadata, return)
-        macro jump(fieldName)
-            get(fieldName, t0)
-            jumpImpl(dispatchIndirect, t0)
+        macro jump()
+            jumpToTargetLabel(size, opcodeStruct)
         end
 
         impl(size, get, jump, dispatch)
@@ -2371,7 +2373,7 @@ compareUnsignedOp(beloweq, OpBeloweq,
 
 
 llintOpWithJump(op_jmp, OpJmp, macro (size, get, jump, dispatch)
-    jump(m_targetLabel)
+    jump()
 end)
 
 

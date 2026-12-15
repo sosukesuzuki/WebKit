@@ -116,6 +116,10 @@ class Section
       end
 
       if config[:emit_in_structs_file]
+          out.write("static constexpr uint8_t #{config[:macro_name_component].downcase}NarrowSizeTable[] = {\n")
+          opcodes.each { |opcode| out.write("    #{opcode.narrow_size}, // #{opcode.name}\n") }
+          out << "};\n\n"
+
           i = 0
           out.write("static constexpr unsigned #{config[:macro_name_component].downcase}CheckpointCountTable[] = {\n")
           while true

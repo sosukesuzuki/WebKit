@@ -223,6 +223,7 @@ module DSL
 #include "PutByStatus.h"
 #include "PutByIdFlags.h"
 #include "ToThisStatus.h"
+#include <wtf/UnalignedAccess.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 

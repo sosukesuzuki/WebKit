@@ -34,6 +34,15 @@ class Argument
         @index = index
     end
 
+    def jump_target?
+        @type.to_s == "BoundLabel"
+    end
+
+    # Size in bytes of this operand in a narrow instruction. This must match Fits<BoundLabel, OpcodeSize::Narrow>.
+    def narrow_size
+        jump_target? ? 2 : 1
+    end
+
     def field
         "#{@type.to_s} #{field_name};"
     end
@@ -59,7 +68,14 @@ class Argument
     end
 
     def load_from_stream(index, size)
-        "#{field_name}(#{Fits::convert(size, "stream[#{index}]", @type)})"
+        operand = "stream[#{index}]"
+        operand = "WTF::unalignedLoad<#{Fits::target_type(size, @type)}>(stream + #{index})" if jump_target?
+        "#{field_name}(#{Fits::convert(size, operand, @type)})"
+    end
+
+    def store_to_stream
+        value = Fits::convert "size", "value", @type
+        jump_target? ? "WTF::unalignedStore(stream, #{value});" : "*stream = #{value};"
     end
 
     def setter(traits)
@@ -81,7 +97,7 @@ class Argument
         if (!#{Fits::check "size", "value", @type})
             value = func();
         auto* stream = std::bit_cast<typename TypeBySize<size>::unsignedType*>(reinterpret_cast<uint8_t*>(this) + #{@index} * size + PaddingBySize<size>::value + OpcodeIDWidthBySize<#{traits}, size>::opcodeIDSize);
-        *stream = #{Fits::convert "size", "value", @type};
+        #{store_to_stream}
     }
 EOF
     end

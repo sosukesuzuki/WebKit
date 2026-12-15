@@ -40,6 +40,7 @@ struct JSOpcodeTraits {
     static constexpr OpcodeID wide16 = op_wide16;
     static constexpr OpcodeID wide32 = op_wide32;
     static constexpr const unsigned* opcodeLengths = ::JSC::opcodeLengths;
+    static constexpr auto& narrowSizeTable = bytecodeNarrowSizeTable;
     static constexpr const ASCIILiteral* opcodeNames = ::JSC::opcodeNames;
     static constexpr auto checkpointCountTable = bytecodeCheckpointCountTable;
     static constexpr OpcodeSize maxOpcodeIDWidth = maxJSOpcodeIDWidth;
@@ -138,7 +139,11 @@ public:
     size_t size() const
     {
         auto sizeShiftAmount = this->sizeShiftAmount();
-        size_t prefixSize = sizeShiftAmount ? 1 : 0;
+        if (!sizeShiftAmount) {
+            ASSERT(opcodeID() < std::size(Traits::narrowSizeTable));
+            return Traits::narrowSizeTable[opcodeID()];
+        }
+        size_t prefixSize = 1;
         size_t operandSize = static_cast<size_t>(1) << sizeShiftAmount;
         size_t sizeOfBytecode = opcodeIDBytes();
         return sizeOfBytecode + Traits::opcodeLengths[opcodeID()] * operandSize + prefixSize;
