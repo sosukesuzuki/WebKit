@@ -146,12 +146,17 @@ bool ExecutionCounter<countingVariant>::hasCrossedThreshold(CodeBlock* codeBlock
     // total and our target according to memory heuristics is small. Our definition of
     // small is arbitrarily picked to be half of the original threshold (i.e.
     // m_activeThreshold).
+    //
+    // Without a CodeBlock (i.e. Wasm), memory usage does not affect the target count, so
+    // it never moves and we need to reach it exactly. Otherwise, a threshold slightly above
+    // maximumExecutionCountsBetweenCheckpoints() would be crossed at the first checkpoint.
     
     double modifiedThreshold = applyMemoryUsageHeuristics(m_activeThreshold, codeBlock);
     
     double actualCount = static_cast<double>(m_totalCount) + m_counter;
-    double desiredCount = modifiedThreshold - static_cast<double>(
-        std::min(m_activeThreshold, maximumExecutionCountsBetweenCheckpoints(countingVariant, codeBlock))) / 2;
+    double desiredCount = modifiedThreshold;
+    if (codeBlock)
+        desiredCount -= static_cast<double>(std::min(m_activeThreshold, maximumExecutionCountsBetweenCheckpoints(countingVariant, codeBlock))) / 2;
     
     bool result = actualCount >= desiredCount;
     
