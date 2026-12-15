@@ -227,6 +227,7 @@ void WorkerChannel::workerDidExit()
     *currentWorkerSideStorage() = nullptr;
     Locker locker { m_lock };
     m_worker = { };
+    m_worker.state = PortState::Closed;
     if (m_parent.state == PortState::Open) {
         protect(m_parent.runLoop)->dispatch([channel = Ref { *this }] {
             channel->close(Side::Parent);
