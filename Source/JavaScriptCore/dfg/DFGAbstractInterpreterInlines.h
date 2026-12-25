@@ -4099,6 +4099,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
 
     case NewInternalFieldObject:
     case NewObject:
+    case NewObjectWithPropertyStorage:
     case MaterializeNewInternalFieldObject:
     case NewPromise:
         ASSERT(!!node->structure().get());
@@ -4107,6 +4108,12 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
 
     case ObjectAssign: {
         clobberWorld();
+        break;
+    }
+
+    case CloneObject: {
+        clobberWorld();
+        setTypeForNode(node, SpecFinalObject);
         break;
     }
 

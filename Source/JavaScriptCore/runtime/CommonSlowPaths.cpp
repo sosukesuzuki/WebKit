@@ -1750,6 +1750,13 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_new_array_buffer)
     RETURN(result);
 }
 
+JSC_DEFINE_COMMON_SLOW_PATH(slow_path_clone_object)
+{
+    BEGIN();
+    auto bytecode = pc->as<OpCloneObject>();
+    RETURN(CommonSlowPaths::profileAndCloneObject(vm, globalObject, codeBlock, bytecode.metadata(codeBlock), GET_C(bytecode.m_source).jsValue()));
+}
+
 JSC_DEFINE_COMMON_SLOW_PATH(slow_path_spread)
 {
     BEGIN();

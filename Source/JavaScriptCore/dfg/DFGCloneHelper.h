@@ -186,6 +186,7 @@ BasicBlock* CloneHelper::cloneBlock(BasicBlock* const block, NOESCAPE const Cust
     CLONE_STATUS(CheckStructure, Common) \
     CLONE_STATUS(CheckStructureOrEmpty, Common) \
     CLONE_STATUS(CheckVarargs, Common) \
+    CLONE_STATUS(CloneObject, Common) \
     CLONE_STATUS(CompareBelow, Common) \
     CLONE_STATUS(CompareBelowEq, Common) \
     CLONE_STATUS(CompareEq, Common) \
@@ -302,6 +303,7 @@ BasicBlock* CloneHelper::cloneBlock(BasicBlock* const block, NOESCAPE const Cust
     CLONE_STATUS(NewPromise, Common) \
     CLONE_STATUS(NewMap, Common) \
     CLONE_STATUS(NewObject, Common) \
+    CLONE_STATUS(NewObjectWithPropertyStorage, Common) \
     CLONE_STATUS(NewProxyObject, Common) \
     CLONE_STATUS(NewRegExp, Common) \
     CLONE_STATUS(NewRegExpUntyped, Common) \

@@ -203,7 +203,6 @@ namespace JSC {
     macro(moduleFailureModuleType) \
     macro(moduleFailureKind) \
     macro(copyDataProperties) \
-    macro(cloneObject) \
     macro(meta) \
     macro(instanceFieldInitializer) \
     macro(privateBrand) \

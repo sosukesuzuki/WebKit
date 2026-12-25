@@ -741,7 +741,6 @@
 - moduleFailureModuleType
 - moduleFailureKind
 - copyDataProperties
-- cloneObject
 - meta
 - instanceFieldInitializer
 - privateBrand

@@ -56,6 +56,7 @@ bool clobbersExitState(Graph& graph, Node* node)
     case ArrayifyToStructure:
     case Arrayify:
     case NewObject:
+    case NewObjectWithPropertyStorage:
     case NewInternalFieldObject:
     case NewPromise:
     case NewRegExp:

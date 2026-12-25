@@ -382,6 +382,11 @@ public:
                         VALIDATE((node), !variant.newStructure() || !variant.oldStructure()->dfgMayWatch());
                     }
                     break;
+                case NewObjectWithPropertyStorage:
+                    VALIDATE((node), node->structure()->classInfoForCells() == JSFinalObject::info());
+                    VALIDATE((node), node->structure()->outOfLineCapacity());
+                    VALIDATE((node), !hasIndexedProperties(node->structure()->indexingType()));
+                    break;
                 case MaterializeNewObject:
                     for (RegisteredStructure structure : node->structureSet()) {
                         // This only supports structures that are JSFinalObject or JSArray.

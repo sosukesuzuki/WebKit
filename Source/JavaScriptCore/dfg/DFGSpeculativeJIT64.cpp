@@ -4728,6 +4728,11 @@ void SpeculativeJIT::compile(Node* node)
         break;
     }
 
+    case CloneObject: {
+        compileCloneObject(node);
+        break;
+    }
+
     case ObjectCreate: {
         compileObjectCreate(node);
         break;
@@ -4773,6 +4778,11 @@ void SpeculativeJIT::compile(Node* node)
         
     case NewObject: {
         compileNewObject(node);
+        break;
+    }
+
+    case NewObjectWithPropertyStorage: {
+        compileNewObjectWithPropertyStorage(node);
         break;
     }
 

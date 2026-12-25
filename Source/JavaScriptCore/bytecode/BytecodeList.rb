@@ -794,6 +794,16 @@ op :to_this,
         toThisStatus: ToThisStatus,
     }
 
+op :clone_object,
+    args: {
+        dst: VirtualRegister,
+        source: VirtualRegister,
+    },
+    metadata: {
+        cachedStructureID: StructureID,
+        cacheMissCount: unsigned,
+    }
+
 op :enumerator_get_by_val,
     args: {
         dst: VirtualRegister,

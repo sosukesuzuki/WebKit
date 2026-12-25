@@ -326,6 +326,7 @@ namespace JSC::DFG {
     macro(GetPrototypeOf, NodeMustGenerate | NodeResultJS) \
     macro(ObjectAssign, NodeMustGenerate) \
     macro(ObjectCreate, NodeMustGenerate | NodeResultJS) \
+    macro(CloneObject, NodeMustGenerate | NodeResultJS) \
     macro(ObjectKeys, NodeMustGenerate | NodeResultJS) \
     macro(ObjectGetOwnPropertyNames, NodeMustGenerate | NodeResultJS) \
     macro(ObjectGetOwnPropertySymbols, NodeMustGenerate | NodeResultJS) \
@@ -431,6 +432,7 @@ namespace JSC::DFG {
     \
     /* Allocations. */\
     macro(NewObject, NodeResultJS) \
+    macro(NewObjectWithPropertyStorage, NodeResultJS) \
     /* FIXME: A lot of these could likely be consolidated but there's some subtle differences between them, particularly when having a bad time. */ \
     macro(NewArray, NodeResultJS | NodeHasVarArgs) \
     macro(NewArrayWithSpread, NodeResultJS | NodeHasVarArgs) \

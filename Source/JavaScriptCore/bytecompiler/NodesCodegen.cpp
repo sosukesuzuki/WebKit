@@ -644,11 +644,12 @@ RefPtr<RegisterID> ObjectLiteralNode::emitBytecode(BytecodeGenerator& generator,
     if (propertyList->m_node->m_type & PropertyNode::Spread) {
         // Only one element and it is spread.
         if (!propertyList->m_next) {
-            RefPtr<RegisterID> function = generator.moveLinkTimeConstant(nullptr, LinkTimeConstant::cloneObject);
             RefPtr<RegisterID> src = generator.emitNode(static_cast<ObjectSpreadExpressionNode*>(propertyList->m_node->m_assign)->expression());
-            CallArguments args(generator, nullptr, 0);
-            generator.move(args.thisRegister(), src.get());
-            return generator.emitCall(generator.finalDestination(dst, function.get()), function.get(), NoExpectedFunction, args, position(), position(), position(), DebuggableCall::No);
+            generator.emitExpressionInfo(position(), position(), position());
+            newObject = generator.emitCloneObject(generator.finalDestination(dst), src.get());
+            if (newObject != dst)
+                generator.didRecycleTemporary(newObject.get());
+            return newObject;
         }
 
         bool foundNonConstant = false;
@@ -666,11 +667,11 @@ RefPtr<RegisterID> ObjectLiteralNode::emitBytecode(BytecodeGenerator& generator,
         // All properties are simple constants, and the first property is spread.
         // Let's first clone an object and materialize the rest.
         if (!foundNonConstant) {
-            RefPtr<RegisterID> function = generator.moveLinkTimeConstant(nullptr, LinkTimeConstant::cloneObject);
             RefPtr<RegisterID> src = generator.emitNode(static_cast<ObjectSpreadExpressionNode*>(propertyList->m_node->m_assign)->expression());
-            CallArguments args(generator, nullptr, 0);
-            generator.move(args.thisRegister(), src.get());
-            newObject = generator.emitCall(generator.tempDestination(dst), function.get(), NoExpectedFunction, args, position(), position(), position(), DebuggableCall::No);
+            generator.emitExpressionInfo(position(), position(), position());
+            newObject = generator.emitCloneObject(generator.tempDestination(dst), src.get());
+            if (newObject != dst)
+                generator.didRecycleTemporary(newObject.get());
             propertyList = propertyList->m_next;
         }
     }

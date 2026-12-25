@@ -3537,6 +3537,12 @@ RegisterID* BytecodeGenerator::emitNewObject(RegisterID* dst)
     return dst;
 }
 
+RegisterID* BytecodeGenerator::emitCloneObject(RegisterID* dst, RegisterID* source)
+{
+    OpCloneObject::emit(this, dst, source);
+    return dst;
+}
+
 JSValue BytecodeGenerator::addBigIntConstant(UniquedStringImpl* uid, uint8_t radix, bool sign)
 {
     return m_bigIntMap.ensure(BigIntMapEntry(uid, radix, sign), [&] {

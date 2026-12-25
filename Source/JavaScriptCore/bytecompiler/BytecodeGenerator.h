@@ -770,6 +770,9 @@ namespace JSC {
         void emitTDZCheckIfNecessary(const Variable&, RegisterID* target, RegisterID* scope);
         void liftTDZCheckIfPossible(const Variable&);
         RegisterID* emitNewObject(RegisterID* dst);
+        RegisterID* emitCloneObject(RegisterID* dst, RegisterID* source);
+        // Keeps stores to a new temporary from counting toward the inline capacity of the object literal it last held.
+        void didRecycleTemporary(RegisterID* temporary) { m_staticPropertyAnalyzer.recycle(temporary); }
         RegisterID* emitNewPromise(RegisterID* dst);
         RegisterID* emitNewArray(RegisterID* dst, ElementNode*, unsigned length, IndexingType recommendedIndexingType); // stops at first elision
         RegisterID* emitNewArrayByReversingArguments(RegisterID* dst, CallArguments&);

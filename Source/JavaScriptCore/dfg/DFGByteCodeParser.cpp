@@ -529,6 +529,7 @@ private:
     template<typename ChecksFunctor>
     bool handleConstantFunction(Node* callTargetNode, Operand result, JSObject*, int registerOffset, int argumentCountIncludingThis, CodeSpecializationKind, SpeculatedType, Node* newTarget, NOESCAPE const ChecksFunctor& insertChecks);
     Node* handlePutByOffset(Node* base, unsigned identifier, PropertyOffset, Node* value);
+    Node* handleCloneObject(Node* source, const OpCloneObject::Metadata&);
     Node* handleGetByOffset(SpeculatedType, Node* base, unsigned identifierNumber, PropertyOffset, NodeType = GetByOffset);
     bool handleDOMJITGetter(Operand result, const GetByVariant&, Node* thisNode, Node* unwrapped, unsigned identifierNumber, SpeculatedType prediction);
     bool handleModuleNamespaceLoad(VirtualRegister result, SpeculatedType, Node* base, GetByStatus);
@@ -1768,6 +1769,7 @@ private:
     const JSInstruction* m_currentInstruction;
     const bool m_hasDebuggerEnabled;
     bool m_hasAnyForceOSRExits { false };
+    unsigned m_inlinedClonePropertyCount { 0 };
 };
 
 BasicBlock* ByteCodeParser::allocateTargetableBlock(BytecodeIndex bytecodeIndex)
@@ -7258,6 +7260,56 @@ Node* ByteCodeParser::handlePutByOffset(
     return result;
 }
 
+Node* ByteCodeParser::handleCloneObject(Node* source, const OpCloneObject::Metadata& metadata)
+{
+    // The first execution always misses.
+    if (!metadata.m_cacheMissCount)
+        addToGraph(ForceOSRExit);
+
+    StructureID structureID = metadata.m_cachedStructureID;
+    if (!structureID
+        || metadata.m_cacheMissCount > Options::maximumCacheMissCountForCloneObjectInlining()
+        || !Options::useAccessInlining()
+        || m_inlineStackTop->m_exitProfile.hasExitSite(m_currentIndex, BadCache)
+        || m_inlineStackTop->m_exitProfile.hasExitSite(m_currentIndex, BadConstantCache)
+        || m_inlineStackTop->m_exitProfile.hasExitSite(m_currentIndex, BadType))
+        return addToGraph(CloneObject, source);
+
+    // op_clone_object only caches a Structure that the clone can share with its source.
+    Structure* structure = structureID.decode();
+    unsigned propertyCount = structure->inlineSize() + structure->outOfLineSize();
+    if (propertyCount > Options::maximumPropertyCountForCloneObjectInlining()
+        || m_inlinedClonePropertyCount + propertyCount > Options::maximumTotalPropertyCountForCloneObjectInlining())
+        return addToGraph(CloneObject, source);
+    m_inlinedClonePropertyCount += propertyCount;
+
+    addToGraph(CheckStructure, OpInfo(m_graph.addStructureSet(structure)), source);
+
+    // NewObject has no butterfly, both when it is allocated and when OSR exit materializes it.
+    Node* result = addToGraph(structure->outOfLineCapacity() ? NewObjectWithPropertyStorage : NewObject, OpInfo(m_graph.registerStructure(structure)));
+
+    Node* sourceButterfly = nullptr;
+    Node* resultButterfly = nullptr;
+    if (structure->outOfLineCapacity()) {
+        sourceButterfly = addToGraph(GetButterfly, source);
+        resultButterfly = addToGraph(GetButterfly, result);
+    }
+
+    // We have no profile for the values we copy, so keep later phases from moving speculations into these loads.
+    m_exitOK = false;
+
+    for (auto& entry : structure->getPropertiesConcurrently()) {
+        StorageAccessData data;
+        data.offset = entry.offset();
+        data.identifierNumber = m_graph.identifiers().ensure(entry.key());
+
+        bool isInline = isInlineOffset(entry.offset());
+        Node* value = addToGraph(GetByOffset, OpInfo(m_graph.m_storageAccessData.add(data)), OpInfo(SpecHeapTop), Edge(isInline ? source : sourceButterfly, KnownStorageUse), Edge(source));
+        addToGraph(PutByOffset, OpInfo(m_graph.m_storageAccessData.add(data)), Edge(isInline ? result : resultButterfly, KnownStorageUse), Edge(result), Edge(value));
+    }
+    return result;
+}
+
 bool ByteCodeParser::check(const ObjectPropertyCondition& condition)
 {
     if (!condition)
@@ -8812,6 +8864,12 @@ void ByteCodeParser::parseBlock(unsigned limit)
                 addToGraph(NewObject,
                     OpInfo(m_graph.registerStructure(bytecode.metadata(codeBlock).m_objectAllocationProfile.structure()))));
             NEXT_OPCODE(op_new_object);
+        }
+
+        case op_clone_object: {
+            auto bytecode = currentInstruction->as<OpCloneObject>();
+            set(bytecode.m_dst, handleCloneObject(get(bytecode.m_source), bytecode.metadata(codeBlock)));
+            NEXT_OPCODE(op_clone_object);
         }
 
         case op_new_promise: {

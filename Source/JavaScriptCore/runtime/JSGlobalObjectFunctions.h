@@ -57,7 +57,6 @@ JSC_DECLARE_HOST_FUNCTION(globalFuncBuiltinLog);
 JSC_DECLARE_HOST_FUNCTION(globalFuncBuiltinDescribe);
 JSC_DECLARE_HOST_FUNCTION(globalFuncImportModule);
 JSC_DECLARE_HOST_FUNCTION(globalFuncCopyDataProperties);
-JSC_DECLARE_HOST_FUNCTION(globalFuncCloneObject);
 JSC_DECLARE_HOST_FUNCTION(globalFuncHandleNegativeProxyHasTrapResult);
 JSC_DECLARE_HOST_FUNCTION(globalFuncHandlePositiveProxySetTrapResult);
 JSC_DECLARE_HOST_FUNCTION(globalFuncHandleProxyGetTrapResult);
@@ -69,5 +68,7 @@ JSC_DECLARE_HOST_FUNCTION(globalFuncSpeciesGetter);
 
 JS_EXPORT_PRIVATE double jsToNumber(StringView);
 double jsToNumberAfterInteger(std::span<const Latin1Character>, size_t integerLength, uint64_t integer);
+
+JSObject* cloneObject(JSGlobalObject*, JSValue source);
 
 } // namespace JSC

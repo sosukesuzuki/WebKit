@@ -43,6 +43,7 @@ public:
 
     void kill();
     void kill(RegisterID* dst);
+    void recycle(RegisterID* temporary); // Unlike kill(), this also ends an analysis that has no properties yet.
 
 private:
     void kill(StaticPropertyAnalysis*);
@@ -144,6 +145,11 @@ inline void StaticPropertyAnalyzer::kill(RegisterID* dst)
         return;
 
     kill(m_analyses.take(it).get());
+}
+
+inline void StaticPropertyAnalyzer::recycle(RegisterID* temporary)
+{
+    kill(m_analyses.take(temporary->index()).get());
 }
 
 inline void StaticPropertyAnalyzer::kill()

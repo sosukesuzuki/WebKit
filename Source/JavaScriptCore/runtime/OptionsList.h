@@ -273,6 +273,9 @@ bool hasCapacityToUseLargeGigacage();
     v(Bool, usePolyvariantDevirtualization, true, Normal, nullptr) \
     v(Bool, usePolymorphicAccessInlining, true, Normal, nullptr) \
     v(Unsigned, maxPolymorphicAccessInliningListSize, 8, Normal, nullptr) \
+    v(Unsigned, maximumPropertyCountForCloneObjectInlining, 32, Normal, "Maximum number of properties that the DFG copies inline for `{ ...object }`."_s) \
+    v(Unsigned, maximumTotalPropertyCountForCloneObjectInlining, 128, Normal, "Maximum number of properties that one DFG compilation copies inline for `{ ...object }`."_s) \
+    v(Unsigned, maximumCacheMissCountForCloneObjectInlining, 3, Normal, "Maximum number of cache misses, including the first execution, before `{ ...object }` is considered polymorphic."_s) \
     v(Bool, usePolymorphicCallInlining, true, Normal, nullptr) \
     v(Bool, usePolymorphicCallInliningForNonStubStatus, false, Normal, nullptr) \
     v(Unsigned, maxPolymorphicCallVariantListSize, 8, Normal, nullptr) \

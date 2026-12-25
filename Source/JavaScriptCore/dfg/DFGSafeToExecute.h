@@ -597,6 +597,7 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
     case CreateAsyncGenerator:
     case ObjectAssign:
     case ObjectCreate:
+    case CloneObject:
     case ObjectKeys:
     case ObjectGetOwnPropertyNames:
     case ObjectGetOwnPropertySymbols:
@@ -688,6 +689,7 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
     case CallForwardVarargs:
     case ConstructForwardVarargs:
     case NewObject:
+    case NewObjectWithPropertyStorage:
     case NewArray:
     case NewArrayWithSize:
     case NewArrayWithButterfly:

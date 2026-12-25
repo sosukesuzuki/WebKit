@@ -547,6 +547,7 @@ bool CodeBlock::finishCreation(VM& vm, ScriptExecutable* ownerExecutable, Unlink
         LINK(OpNewArrayBuffer, arrayAllocationProfile)
 
         LINK(OpNewObject, objectAllocationProfile)
+        LINK(OpCloneObject)
 
         LINK(OpPutById)
         LINK(OpCreateThis)
@@ -1686,6 +1687,13 @@ void CodeBlock::reconcileLLIntMetadataAtGCEnd()
             }
             metadata.m_cachedStructureID = StructureID();
             metadata.m_toThisStatus = merge(metadata.m_toThisStatus, ToThisClearedByGC);
+        });
+
+        m_metadata->forEach<OpCloneObject>([&](auto& metadata) {
+            if (!metadata.m_cachedStructureID || vm.heap.isMarked(metadata.m_cachedStructureID.decode()))
+                return;
+            dataLogLnIf(Options::verboseOSR(), "Clearing LLInt clone_object with structure ", RawPointer(metadata.m_cachedStructureID.decode()), ".");
+            metadata.m_cachedStructureID = StructureID();
         });
 
         auto clearCachedCalleeIfNecessary = [&](auto& metadata, ASCIILiteral name) {

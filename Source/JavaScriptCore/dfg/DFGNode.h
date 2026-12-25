@@ -2559,6 +2559,7 @@ public:
         case ArrayifyToStructure:
         case MaterializeNewInternalFieldObject:
         case NewObject:
+        case NewObjectWithPropertyStorage:
         case NewInternalFieldObject:
         case NewPromise:
         case NewStringObject:

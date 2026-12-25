@@ -1669,6 +1669,7 @@ public:
     void compileOwnPropertyKeysVariant(Node*);
     void compileObjectAssign(Node*);
     void compileObjectCreate(Node*);
+    void compileCloneObject(Node*);
     void compileObjectToString(Node*);
     void compileSymbolToString(Node*);
     void compileCreateThis(Node*);
@@ -1676,6 +1677,7 @@ public:
     void compileCreateGenerator(Node*);
     void compileCreateAsyncGenerator(Node*);
     void compileNewObject(Node*);
+    void compileNewObjectWithPropertyStorage(Node*);
     void compileNewInternalFieldObject(Node*);
     void compileNewPromise(Node*);
     void compileToPrimitive(Node*);

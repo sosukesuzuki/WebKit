@@ -16488,6 +16488,19 @@ void SpeculativeJIT::compileObjectAssign(Node* node)
     }
 }
 
+void SpeculativeJIT::compileCloneObject(Node* node)
+{
+    JSValueOperand source(this, node->child1());
+    GPRReg sourceGPR = source.gpr();
+
+    flushRegisters();
+    GPRFlushedCallResult result(this);
+    GPRReg resultGPR = result.gpr();
+    callOperation(operationCloneObject, resultGPR, LinkableConstant::globalObject(*this, node), sourceGPR);
+
+    cellResult(resultGPR, node);
+}
+
 void SpeculativeJIT::compileObjectCreate(Node* node)
 {
     switch (node->child1().useKind()) {
@@ -16726,6 +16739,44 @@ void SpeculativeJIT::compileNewObject(Node* node)
     }
 
     addSlowPathGenerator(slowPathCall(slowPath, this, operationNewObject, resultGPR, TrustedImmPtr(&vm()), structure));
+
+    cellResult(resultGPR, node);
+}
+
+void SpeculativeJIT::compileNewObjectWithPropertyStorage(Node* node)
+{
+    GPRTemporary result(this);
+    GPRTemporary butterfly(this);
+    GPRTemporary allocator(this);
+    GPRTemporary scratch(this);
+
+    GPRReg resultGPR = result.gpr();
+    GPRReg butterflyGPR = butterfly.gpr();
+    GPRReg allocatorGPR = allocator.gpr();
+    GPRReg scratchGPR = scratch.gpr();
+
+    RegisteredStructure structure = node->structure();
+    size_t storageSize = structure->outOfLineCapacity() * sizeof(JSValue);
+    Allocator storageAllocator = vm().auxiliarySpace().allocatorFor(storageSize, AllocatorForMode::AllocatorIfExists);
+    Allocator cellAllocator = allocatorForConcurrently<JSFinalObject>(vm(), JSFinalObject::allocationSize(structure->inlineCapacity()), AllocatorForMode::AllocatorIfExists);
+
+    // The slow path takes the butterfly if we got that far, and null otherwise.
+    move(TrustedImmPtr(nullptr), butterflyGPR);
+
+    JumpList slowPath;
+    if (!storageAllocator || !cellAllocator)
+        slowPath.append(jump());
+    else {
+        emitAllocate(butterflyGPR, JITAllocator::constant(storageAllocator), allocatorGPR, scratchGPR, slowPath, SlowAllocationResult::ClearToNull);
+        addPtr(TrustedImm32(storageSize + sizeof(IndexingHeader)), butterflyGPR);
+        emitInitializeOutOfLineStorage(butterflyGPR, structure->outOfLineCapacity(), scratchGPR);
+
+        emitAllocateJSObject(resultGPR, JITAllocator::constant(cellAllocator), allocatorGPR, TrustedImmPtr(structure), butterflyGPR, scratchGPR, slowPath, SlowAllocationResult::UndefinedBehavior);
+        emitInitializeInlineStorage(resultGPR, structure->inlineCapacity(), scratchGPR);
+        mutatorFence(vm());
+    }
+
+    addSlowPathGenerator(slowPathCall(slowPath, this, operationNewObjectWithButterfly, resultGPR, TrustedImmPtr(&vm()), structure, butterflyGPR));
 
     cellResult(resultGPR, node);
 }

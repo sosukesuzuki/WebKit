@@ -2284,6 +2284,7 @@ void clobberize(Graph& graph, Node* node, NOESCAPE const ReadFunctor& read, NOES
         return;
     }
 
+    case CloneObject:
     case ObjectAssign: {
         clobberTop();
         return;
@@ -2317,6 +2318,7 @@ void clobberize(Graph& graph, Node* node, NOESCAPE const ReadFunctor& read, NOES
         return;
 
     case NewObject:
+    case NewObjectWithPropertyStorage:
     case NewInternalFieldObject:
     case NewPromise:
     case NewRegExp:

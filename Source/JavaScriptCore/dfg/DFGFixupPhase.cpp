@@ -3784,6 +3784,8 @@ private:
         case TailCallInlinedCallerWasm:
         case ProfileControlFlow:
         case NewObject:
+        case NewObjectWithPropertyStorage:
+        case CloneObject:
         case NewInternalFieldObject:
         case NewPromise:
         case NewRegExp:

@@ -2779,6 +2779,17 @@ JSC_DEFINE_JIT_OPERATION(operationAsyncIteratorNextWithDriver, EncodedJSValue, (
     OPERATION_RETURN(scope, JSValue::encode(asyncIteratorNextWithDriver(globalObject, iterator, driver, JSValue::decode(resumeValue), microtaskCallCache)));
 }
 
+JSC_DEFINE_JIT_OPERATION(operationProfileAndCloneObject, JSCell*, (JSGlobalObject* globalObject, EncodedJSValue encodedSource, void* metadataPointer))
+{
+    VM& vm = globalObject->vm();
+    CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
+    JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    auto& metadata = *std::bit_cast<OpCloneObject::Metadata*>(metadataPointer);
+    OPERATION_RETURN(scope, CommonSlowPaths::profileAndCloneObject(vm, globalObject, callFrame->codeBlock(), metadata, JSValue::decode(encodedSource)));
+}
+
 JSC_DEFINE_JIT_OPERATION(operationNewObject, JSCell*, (VM* vmPointer, Structure* structure))
 {
     VM& vm = *vmPointer;

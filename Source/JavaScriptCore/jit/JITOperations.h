@@ -359,6 +359,7 @@ JSC_DECLARE_JIT_OPERATION(operationNewAsyncGeneratorFunctionWithInvalidatedReall
 JSC_DECLARE_JIT_OPERATION(operationSetFunctionName, void, (JSGlobalObject*, JSCell*, EncodedJSValue));
 JSC_DECLARE_JIT_OPERATION(operationAsyncIteratorNextWithDriver, EncodedJSValue, (JSGlobalObject*, JSObject*, JSObject*, EncodedJSValue resumeValue, MicrotaskCallCache*));
 JSC_DECLARE_JIT_OPERATION(operationNewObject, JSCell*, (VM*, Structure*));
+JSC_DECLARE_JIT_OPERATION(operationProfileAndCloneObject, JSCell*, (JSGlobalObject*, EncodedJSValue, void*));
 JSC_DECLARE_JIT_OPERATION(operationNewPromise, JSCell*, (VM*, Structure*));
 JSC_DECLARE_JIT_OPERATION(operationNewGenerator, JSCell*, (VM*, Structure*, uint32_t numberOfFrameSlots));
 JSC_DECLARE_JIT_OPERATION(operationNewAsyncFunctionGenerator, JSCell*, (VM*, Structure*, uint32_t numberOfFrameSlots));

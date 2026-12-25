@@ -413,6 +413,7 @@ bool doesGC(Graph& graph, Node* node)
     case CreateAsyncGenerator:
     case ObjectAssign:
     case ObjectCreate:
+    case CloneObject:
     case ObjectKeys:
     case ObjectGetOwnPropertyNames:
     case ObjectGetOwnPropertySymbols:
@@ -424,6 +425,7 @@ bool doesGC(Graph& graph, Node* node)
     case Arrayify:
     case ArrayifyToStructure:
     case NewObject:
+    case NewObjectWithPropertyStorage:
     case NewArray:
     case NewArrayWithSpread:
     case NewInternalFieldObject:

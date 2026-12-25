@@ -73,6 +73,17 @@ void JIT::emit_op_jmp(const JSInstruction* currentInstruction)
 }
 
 
+void JIT::emit_op_clone_object(const JSInstruction* currentInstruction)
+{
+    auto bytecode = currentInstruction->as<OpCloneObject>();
+
+    loadGlobalObject(argumentGPR0);
+    emitGetVirtualRegister(bytecode.m_source, argumentGPR1);
+    materializePointerIntoMetadata(bytecode, 0, argumentGPR2);
+    callOperation(operationProfileAndCloneObject, argumentGPR0, argumentGPR1, argumentGPR2);
+    emitPutVirtualRegister(bytecode.m_dst, returnValueGPR);
+}
+
 void JIT::emit_op_new_object(const JSInstruction* currentInstruction)
 {
     auto bytecode = currentInstruction->as<OpNewObject>();

@@ -262,6 +262,44 @@ ALWAYS_INLINE bool objectCloneFast(VM& vm, JSFinalObject* target, JSObject* sour
     return true;
 }
 
+ALWAYS_INLINE bool canCloneObjectWithStructure(JSGlobalObject* globalObject, Structure* sourceStructure)
+{
+    static constexpr bool verbose = false;
+
+    if (!checkStructureForClone(sourceStructure))
+        return false;
+
+    if (!sourceStructure->didTransition()) {
+        dataLogLnIf(verbose, "source didn't do some transition, indicating pure empty structure, not trying to use the fast path since we would like to see target as transitioned before at final form");
+        return false;
+    }
+
+    if (globalObject != sourceStructure->realm()) {
+        dataLogLnIf(verbose, "source and target has different globalObject");
+        return false;
+    }
+
+    if (sourceStructure->storedPrototype() != globalObject->objectPrototype()) {
+        dataLogLnIf(verbose, "__proto__ is different");
+        return false;
+    }
+
+    return true;
+}
+
+ALWAYS_INLINE JSObject* cloneObjectWithStructure(VM& vm, Structure* sourceStructure, JSObject* source)
+{
+    unsigned propertyCapacity = source->butterfly() ? sourceStructure->outOfLineCapacity() : 0;
+    if (!propertyCapacity)
+        return JSFinalObject::createWithButterflyCopyingInlineStorage(vm, sourceStructure, nullptr, source->inlineStorage());
+
+    DeferGC deferGC(vm);
+    Butterfly* newButterfly = Butterfly::createUninitialized(vm, nullptr, 0, propertyCapacity, /* hasIndexingHeader */ false, 0);
+    // memcpy is fine since newButterfly is not tied to any object yet.
+    memcpy(newButterfly->propertyStorage() - propertyCapacity, source->butterfly()->propertyStorage() - propertyCapacity, propertyCapacity * sizeof(EncodedJSValue));
+    return JSFinalObject::createWithButterflyCopyingInlineStorage(vm, sourceStructure, newButterfly, source->inlineStorage());
+}
+
 ALWAYS_INLINE JSObject* tryCreateObjectViaCloning(VM& vm, JSGlobalObject* globalObject, JSObject* source)
 {
     static constexpr bool verbose = false;
@@ -285,35 +323,12 @@ ALWAYS_INLINE JSObject* tryCreateObjectViaCloning(VM& vm, JSGlobalObject* global
         }
     }
 
-    if (!checkStructureForClone(sourceStructure))
+    if (!canCloneObjectWithStructure(globalObject, sourceStructure))
         return nullptr;
-
-    if (!sourceStructure->didTransition()) {
-        dataLogLnIf(verbose, "source didn't do some transition, indicating pure empty structure, not trying to use the fast path since we would like to see target as transitioned before at final form");
-        return nullptr;
-    }
-
-    if (globalObject != sourceStructure->realm()) {
-        dataLogLnIf(verbose, "source and target has different globalObject");
-        return nullptr;
-    }
-
-    if (sourceStructure->storedPrototype() != globalObject->objectPrototype()) {
-        dataLogLnIf(verbose, "__proto__ is different");
-        return nullptr;
-    }
 
     dataLogLnIf(verbose, "Use fast cloning!");
 
-    unsigned propertyCapacity = source->butterfly() ? sourceStructure->outOfLineCapacity() : 0;
-    if (!propertyCapacity)
-        return JSFinalObject::createWithButterflyCopyingInlineStorage(vm, sourceStructure, nullptr, source->inlineStorage());
-
-    DeferGC deferGC(vm);
-    Butterfly* newButterfly = Butterfly::createUninitialized(vm, nullptr, 0, propertyCapacity, /* hasIndexingHeader */ false, 0);
-    // memcpy is fine since newButterfly is not tied to any object yet.
-    memcpy(newButterfly->propertyStorage() - propertyCapacity, source->butterfly()->propertyStorage() - propertyCapacity, propertyCapacity * sizeof(EncodedJSValue));
-    return JSFinalObject::createWithButterflyCopyingInlineStorage(vm, sourceStructure, newButterfly, source->inlineStorage());
+    return cloneObjectWithStructure(vm, sourceStructure, source);
 }
 
 ALWAYS_INLINE bool objectAssignFast(JSGlobalObject* globalObject, JSFinalObject* target, JSObject* source, Vector<UniquedStringImpl*, 8>& properties, MarkedArgumentBuffer& values)

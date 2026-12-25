@@ -1253,6 +1253,9 @@ private:
         case ObjectCreate:
             compileObjectCreate();
             break;
+        case CloneObject:
+            compileCloneObject();
+            break;
         case ObjectKeys:
         case ObjectGetOwnPropertyNames:
         case ObjectGetOwnPropertySymbols:
@@ -1267,6 +1270,9 @@ private:
             break;
         case NewObject:
             compileNewObject();
+            break;
+        case NewObjectWithPropertyStorage:
+            compileNewObjectWithPropertyStorage();
             break;
         case NewInternalFieldObject:
             compileNewInternalFieldObject();
@@ -9979,6 +9985,12 @@ IGNORE_CLANG_WARNINGS_END
         }
     }
 
+    void compileCloneObject()
+    {
+        JSGlobalObject* globalObject = m_graph.globalObjectFor(m_origin.semantic);
+        setJSValue(vmCall(Int64, operationCloneObject, weakPointer(globalObject), lowJSValue(m_node->child1())));
+    }
+
     void compileObjectCreate()
     {
         JSGlobalObject* globalObject = m_graph.globalObjectFor(m_origin.semantic);
@@ -9998,6 +10010,37 @@ IGNORE_CLANG_WARNINGS_END
     void compileNewObject()
     {
         setJSValue(allocateObject(m_node->structure()));
+        mutatorFence();
+    }
+
+    void compileNewObjectWithPropertyStorage()
+    {
+        RegisteredStructure structure = m_node->structure();
+        int32_t capacity = structure->outOfLineCapacity();
+        LValue butterfly = allocatePropertyStorageWithSizeImpl(capacity);
+        splatWords(butterfly, m_out.constInt32(-capacity - 1), m_out.constInt32(-1), m_out.int64Zero, m_heaps.properties.atAnyNumber());
+
+        LBasicBlock slowPath = m_out.newBlock();
+        LBasicBlock continuation = m_out.newBlock();
+
+        LBasicBlock lastNext = m_out.insertNewBlocksBefore(slowPath);
+
+        ValueFromBlock fastResult = m_out.anchor(allocateObject<JSFinalObject>(JSFinalObject::allocationSize(structure->inlineCapacity()), structure, butterfly, slowPath));
+        m_out.jump(continuation);
+
+        m_out.appendTo(slowPath, continuation);
+        VM& vm = this->vm();
+        LValue slowResultValue = lazySlowPath(
+            [=, &vm](const Vector<Location>& locations) -> RefPtr<LazySlowPath::Generator> {
+                return createLazyCallGenerator(vm,
+                    operationNewObjectWithButterfly, locations[0].directGPR(), locations[1].directGPR(),
+                    CCallHelpers::TrustedImmPtr(structure.get()), locations[2].directGPR());
+            }, m_vmValue, butterfly);
+        ValueFromBlock slowResult = m_out.anchor(slowResultValue);
+        m_out.jump(continuation);
+
+        m_out.appendTo(continuation, lastNext);
+        setJSValue(m_out.phi(pointerType(), fastResult, slowResult));
         mutatorFence();
     }
 

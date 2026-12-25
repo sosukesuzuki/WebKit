@@ -75,6 +75,7 @@ inline CapabilityLevel canCompile(DFG::Node* node)
     case PutStructure:
     case GetButterfly:
     case NewObject:
+    case NewObjectWithPropertyStorage:
     case NewStringObject:
     case NewRegExpUntyped:
     case NewSymbol:
@@ -255,6 +256,7 @@ inline CapabilityLevel canCompile(DFG::Node* node)
     case CallNumberConstructor:
     case ObjectAssign:
     case ObjectCreate:
+    case CloneObject:
     case ObjectKeys:
     case ObjectGetOwnPropertyNames:
     case ObjectGetOwnPropertySymbols:

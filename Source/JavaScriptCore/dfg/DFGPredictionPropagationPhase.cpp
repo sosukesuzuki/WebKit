@@ -1375,7 +1375,9 @@ private:
         }
             
         case ObjectCreate:
+        case CloneObject:
         case CreateThis:
+        case NewObjectWithPropertyStorage:
         case NewObject: {
             setPrediction(SpecFinalObject);
             break;

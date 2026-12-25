@@ -31,7 +31,9 @@
 #include "DirectArguments.h"
 #include "JSArrayBufferViewInlines.h"
 #include "JSGlobalLexicalEnvironment.h"
+#include "JSGlobalObjectFunctions.h"
 #include "JSSetInlines.h"
+#include "ObjectConstructorInlines.h"
 #include "ScopedArguments.h"
 #include "SymbolTableInlines.h"
 
@@ -274,6 +276,29 @@ inline void opEnumeratorPutByVal(JSGlobalObject* globalObject, JSValue baseValue
         break;
     };
     RELEASE_ASSERT_NOT_REACHED();
+}
+
+ALWAYS_INLINE JSObject* profileAndCloneObject(VM& vm, JSGlobalObject* globalObject, CodeBlock* codeBlock, OpCloneObject::Metadata& metadata, JSValue source)
+{
+    Structure* structure = source.isCell() ? source.asCell()->structure() : nullptr;
+    if (structure && structure->id() == metadata.m_cachedStructureID)
+        return cloneObjectWithStructure(vm, structure, asObject(source));
+
+    unsigned maximumMissCount = Options::maximumCacheMissCountForCloneObjectInlining();
+    if (metadata.m_cacheMissCount <= maximumMissCount) [[unlikely]] {
+        bool isCacheable = structure && structure->canPerformFastPropertyEnumerationCommon() && canCloneObjectWithStructure(globalObject, structure);
+
+        // Refilling a cache that GC cleared is no sign of polymorphism.
+        if (!metadata.m_cacheMissCount || metadata.m_cachedStructureID || !isCacheable)
+            ++metadata.m_cacheMissCount;
+
+        if (isCacheable && metadata.m_cacheMissCount <= maximumMissCount) {
+            metadata.m_cachedStructureID = structure->id();
+            vm.writeBarrier(codeBlock, structure);
+        }
+    }
+
+    return cloneObject(globalObject, source);
 }
 
 } // namespace JSC::CommonSlowPaths

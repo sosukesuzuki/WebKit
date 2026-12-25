@@ -1051,14 +1051,13 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncCopyDataProperties, (JSGlobalObject* globalOb
     return JSValue::encode(target);
 }
 
-JSC_DEFINE_HOST_FUNCTION(globalFuncCloneObject, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSObject* cloneObject(JSGlobalObject* globalObject, JSValue sourceValue)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    JSValue sourceValue = callFrame->thisValue();
     if (sourceValue.isUndefinedOrNull())
-        RELEASE_AND_RETURN(scope, JSValue::encode(constructEmptyObject(globalObject)));
+        RELEASE_AND_RETURN(scope, constructEmptyObject(globalObject));
 
     JSObject* source = sourceValue.toObject(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
@@ -1071,7 +1070,7 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncCloneObject, (JSGlobalObject* globalObject, C
     Structure* sourceStructure = source->structure();
     if (sourceStructure->canPerformFastPropertyEnumerationCommon()) [[likely]] {
         if (auto* cloned = tryCreateObjectViaCloning(vm, globalObject, source))
-            return JSValue::encode(cloned);
+            return cloned;
     }
 
     JSObject* target = constructEmptyObject(globalObject);
@@ -1105,14 +1104,14 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncCloneObject, (JSGlobalObject* globalObject, C
 
         target->putOwnDataPropertyBatching(vm, properties.mutableSpan().data(), values.data(), properties.size());
 
-        return JSValue::encode(target);
+        return target;
     }
 
     forEachEnumerableOwnProperty(globalObject, source, PropertyNameMode::StringsAndSymbols, [&](VM&, JSGlobalObject* globalObject, const Identifier& propertyName, JSValue value) {
         target->putDirectMayBeIndex(globalObject, propertyName, value);
     });
     RETURN_IF_EXCEPTION(scope, { });
-    return JSValue::encode(target);
+    return target;
 }
 
 JSC_DEFINE_HOST_FUNCTION(globalFuncHandleNegativeProxyHasTrapResult, (JSGlobalObject* globalObject, CallFrame* callFrame))

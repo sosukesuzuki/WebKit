@@ -241,8 +241,7 @@ void SideEffectFreeFunctions::ensureBuiltinsAdded(VM& vm)
 
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
-    // Object spread (e.g. `({...a})`) calls these. They only read from their source, and copy into a new object.
-    addHostFunction(globalFuncCloneObject);
+    // Object spread (e.g. `({a, ...b})`) calls this. It only reads from its source, and copies into a new object.
     addHostFunction(globalFuncCopyDataProperties);
 
     // The page could have replaced any of these properties, including with a different native function of the
