@@ -51,7 +51,6 @@ public:
         
         clearIsLoadedFrom();
         freeUnnecessaryNodes();
-        m_graph.clearReplacements();
         canonicalizeLocalsInBlocks();
         specialCaseArguments();
         propagatePhis<OperandKind::Local>();
@@ -83,6 +82,9 @@ private:
             unsigned toIndex = 0;
             while (fromIndex < block->size()) {
                 Node* node = block->at(fromIndex++);
+                // The rest of the phase expects these to start out clear. Phis are all deleted below.
+                node->setReplacement(nullptr);
+                node->clearFlags(NodeIsFlushed);
                 switch (node->op()) {
                 case GetLocal:
                 case Flush:
@@ -118,19 +120,6 @@ private:
             for (unsigned phiIndex = block->phis.size(); phiIndex--;)
                 m_graph.deleteNode(block->phis[phiIndex]);
             block->phis.shrink(0);
-        }
-    }
-    
-    template<OperandKind operandKind>
-    NODELETE void clearVariables()
-    {
-        ASSERT(
-            m_block->variablesAtHead.sizeFor<operandKind>()
-            == m_block->variablesAtTail.sizeFor<operandKind>());
-        
-        for (unsigned i = m_block->variablesAtHead.sizeFor<operandKind>(); i--;) {
-            m_block->variablesAtHead.atFor<operandKind>(i) = nullptr;
-            m_block->variablesAtTail.atFor<operandKind>(i) = nullptr;
         }
     }
     
@@ -310,9 +299,8 @@ private:
             return;
         ASSERT(m_block->isReachable);
         
-        clearVariables<OperandKind::Argument>();
-        clearVariables<OperandKind::Local>();
-        clearVariables<OperandKind::Tmp>();
+        m_block->variablesAtHead.fill(nullptr);
+        m_block->variablesAtTail.fill(nullptr);
         
         // Assumes that all phi references have been removed. Assumes that things that
         // should be live have a non-zero ref count, but doesn't assume that the ref
@@ -320,8 +308,12 @@ private:
         // but not logicalRefCount == actualRefCount). Assumes that it can break ref
         // counts.
         
+        // A GetLocal can only be used by later nodes in the same block, so there is nothing to
+        // substitute until one of this block's GetLocals has been replaced.
+        bool didReplace = false;
         for (auto* node : *m_block) {
-            m_graph.performSubstitution(node);
+            if (didReplace)
+                m_graph.performSubstitution(node);
             
             // The rules for threaded CPS form:
             // 
@@ -361,6 +353,7 @@ private:
             switch (node->op()) {
             case GetLocal:
                 canonicalizeGetLocal(node);
+                didReplace |= !!node->replacement();
                 break;
                 
             case SetLocal:
@@ -369,6 +362,7 @@ private:
                 
             case Flush:
                 canonicalizeFlushOrPhantomLocal<Flush>(node);
+                addFlushedLocalOp(node);
                 break;
                 
             case PhantomLocal:
@@ -515,19 +509,7 @@ private:
     
     void computeIsFlushed()
     {
-        m_graph.clearFlagsOnAllNodes(NodeIsFlushed);
-        
-        for (BlockIndex blockIndex = m_graph.numBlocks(); blockIndex--;) {
-            BasicBlock* block = m_graph.block(blockIndex);
-            if (!block)
-                continue;
-            for (unsigned nodeIndex = block->size(); nodeIndex--;) {
-                Node* node = block->at(nodeIndex);
-                if (node->op() != Flush)
-                    continue;
-                addFlushedLocalOp(node);
-            }
-        }
+        // canonicalizeLocalsInBlock() has put every Flush on the worklist.
         while (!m_flushedLocalOpWorklist.isEmpty()) {
             Node* node = m_flushedLocalOpWorklist.takeLast();
             switch (node->op()) {

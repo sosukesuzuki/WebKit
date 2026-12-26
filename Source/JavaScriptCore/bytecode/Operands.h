@@ -198,20 +198,6 @@ public:
     ConstRefType local(size_t idx) const { return m_values[localIndex(idx)]; }
     
     template<OperandKind operandKind>
-    size_t sizeFor() const
-    {
-        switch (operandKind) {
-        case OperandKind::Tmp:
-            return numberOfTmps();
-        case OperandKind::Argument:
-            return numberOfArguments();
-        case OperandKind::Local:
-            return numberOfLocals();
-        }
-        RELEASE_ASSERT_NOT_REACHED();
-        return 0;
-    }
-    template<OperandKind operandKind>
     RefType atFor(size_t idx)
     {
         switch (operandKind) {

@@ -927,8 +927,6 @@ public:
     void invalidateCFG();
     void invalidateNodeLiveness();
     
-    NODELETE void clearFlagsOnAllNodes(NodeFlags);
-    
     NODELETE void clearReplacements();
     NODELETE void clearEpochs();
     NODELETE void initializeNodeOwners();

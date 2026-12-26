@@ -1081,19 +1081,6 @@ void Graph::initializeNodeOwners()
     }
 }
 
-void Graph::clearFlagsOnAllNodes(NodeFlags flags)
-{
-    for (BlockIndex blockIndex = numBlocks(); blockIndex--;) {
-        BasicBlock* block = m_blocks[blockIndex].get();
-        if (!block)
-            continue;
-        for (unsigned phiIndex = block->phis.size(); phiIndex--;)
-            block->phis[phiIndex]->clearFlags(flags);
-        for (unsigned nodeIndex = block->size(); nodeIndex--;)
-            block->at(nodeIndex)->clearFlags(flags);
-    }
-}
-
 bool Graph::watchCondition(const ObjectPropertyCondition& key)
 {
     if (m_plan.isUnlinked())
